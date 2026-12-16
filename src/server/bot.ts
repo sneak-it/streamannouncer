@@ -250,9 +250,9 @@ function buildStreamEmbed(
   }
 
   embed.addFields(
-    { name: '\u{1F3AE} Game', value: stream.game_name || 'Just Chatting', inline: true },
-    { name: '\u{1F441} Viewers', value: stream.viewer_count.toLocaleString(), inline: true },
-    { name: '\u{23F1} Duration', value: formatStreamDuration(stream.started_at), inline: true },
+    { name: '🎮 Game', value: stream.game_name || 'Just Chatting', inline: true },
+    { name: '👁 Viewers', value: stream.viewer_count.toLocaleString(), inline: true },
+    { name: '⏱ Duration', value: formatStreamDuration(stream.started_at), inline: true },
   );
 
   // Full-size image (compact preview, clickable to expand)
