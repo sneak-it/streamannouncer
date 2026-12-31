@@ -1024,7 +1024,10 @@ async function executePoll() {
       if (active) {
         // Update existing message
         try {
-          const message = await channel.messages.fetch(active.message_id);
+          // Not always the configured channel: that can change while someone is live.
+          const postedIn = await guild.channels.fetch(active.channel_id);
+          if (!postedIn?.isTextBased()) throw new Error('Announcement channel is not text-based');
+          const message = await postedIn.messages.fetch(active.message_id);
           await message.edit({ embeds: [embed] });
           botLogger.info({ twitch_id: twitchId, twitch_username: username, message_id: active.message_id }, 'Stream announcement updated');
         } catch (error) {
