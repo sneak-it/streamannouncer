@@ -111,13 +111,15 @@ const upsertTrackedUserStatement = database.prepare(`
 const selectTrackedUserByTwitchIdStatement = database.prepare('SELECT * FROM tracked_users WHERE twitch_id = ?');
 const deleteTrackedUserByDiscordIdStatement = database.prepare('DELETE FROM tracked_users WHERE discord_id = ?');
 const deleteTrackedUserByTwitchUsernameStatement = database.prepare('DELETE FROM tracked_users WHERE twitch_username = ?');
-const selectAllActiveStreamsStatement = database.prepare('SELECT * FROM active_streams');
+// An empty message_id marks an announcement that was never confirmed as posted.
+const selectAllActiveStreamsStatement = database.prepare("SELECT * FROM active_streams WHERE message_id != ''");
 const deleteActiveStreamByTwitchIdStatement = database.prepare('DELETE FROM active_streams WHERE twitch_id = ?');
 const updateTrackedUserTwitchUsernameStatement = database.prepare('UPDATE tracked_users SET twitch_username = ? WHERE twitch_id = ?');
-const insertActiveStreamStatement = database.prepare(`
-  INSERT INTO active_streams (twitch_id, discord_id, message_id, channel_id, start_time)
-  VALUES (?, ?, ?, ?, ?)
+const reserveActiveStreamStatement = database.prepare(`
+  INSERT OR REPLACE INTO active_streams (twitch_id, discord_id, message_id, channel_id, start_time)
+  VALUES (?, ?, '', ?, ?)
 `);
+const updateActiveStreamMessageIdStatement = database.prepare('UPDATE active_streams SET message_id = ? WHERE twitch_id = ?');
 
 /**
 Evicts the least recently used entry from the cache when full.
@@ -1041,11 +1043,18 @@ async function executePoll() {
       } else {
         // Post new message
         try {
+          // Write first: if the database is not writable, this throws before anyone is pinged.
+          reserveActiveStreamStatement.run(twitchId, trackedUser?.discord_id, channel.id, Date.now());
           const message = await channel.send({ content: announcementText, embeds: [embed] });
-          insertActiveStreamStatement.run(twitchId, trackedUser?.discord_id, message.id, channel.id, Date.now());
+          try {
+            updateActiveStreamMessageIdStatement.run(message.id, twitchId);
+          } catch (error) {
+            await message.delete();
+            throw error;
+          }
           botLogger.info({ twitch_id: twitchId, twitch_username: username, user_name: stream.user_name, game_name: stream.game_name, viewer_count: stream.viewer_count, message_id: message.id, channel_id: channel.id }, 'Stream is live, announcement posted');
         } catch (error) {
-          botLogger.error({ err: error, twitch_username: username }, 'Failed to send message');
+          botLogger.error({ err: error, twitch_username: username }, 'Failed to post announcement');
         }
       }
     }
