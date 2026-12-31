@@ -110,7 +110,9 @@ async function fetchWithRetry<T>(
       
       if (response.ok) {
         logger.debug({ operation, status: response.status, url }, 'Twitch API response received');
-        const data = await response.json() as T;
+        const data = await response.json() as { data?: unknown } | undefined;
+        // No streams means "offline" and deletes announcements, so a missing list must be an error.
+        if (!Array.isArray(data?.data)) throw new TwitchApiError(`Malformed Twitch response for ${operation}`);
         return parseFunction(data);
       }
       
@@ -248,7 +250,7 @@ export async function getUsers(usernames: string[]) {
         'Authorization': `Bearer ${token}`
       }
     }),
-    (data) => ((data as TwitchUsersResponse).data ?? [])
+    (data) => (data as TwitchUsersResponse).data
   );
 }
 
@@ -272,7 +274,7 @@ export async function getStreamsByIds(userIds: string[]) {
         'Authorization': `Bearer ${token}`
       }
     }),
-    (data) => ((data as TwitchStreamsResponse).data ?? [])
+    (data) => (data as TwitchStreamsResponse).data
   );
 }
 
@@ -295,6 +297,6 @@ export async function getUsersByIds(userIds: string[]) {
         'Authorization': `Bearer ${token}`
       }
     }),
-    (data) => ((data as TwitchUsersResponse).data ?? [])
+    (data) => (data as TwitchUsersResponse).data
   );
 }
