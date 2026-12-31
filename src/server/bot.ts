@@ -240,7 +240,7 @@ function buildStreamEmbed(
     .setURL(`https://twitch.tv/${stream.user_login}`)
     .setAuthor({
       name: stream.user_name,
-      iconURL: profile?.profile_image_url,
+      iconURL: profile?.profile_image_url || undefined, // discord.js rejects an empty URL
       url: `https://twitch.tv/${stream.user_login}`,
     })
     .setDescription(
@@ -259,7 +259,7 @@ function buildStreamEmbed(
   );
 
   // Full-size image (compact preview, clickable to expand)
-  embed.setImage(thumbnailUrl);
+  if (stream.thumbnail_url) embed.setImage(thumbnailUrl);
 
   // Footer with native Discord timestamp — renders "Last Updated  Today at 4:03pm"
   embed.setFooter({ text: 'Last Updated' });
@@ -1017,7 +1017,13 @@ async function executePoll() {
 
       const username = stream.user_login;
 
-      const embed = buildStreamEmbed(stream, profile);
+      let embed: EmbedBuilder;
+      try {
+        embed = buildStreamEmbed(stream, profile);
+      } catch (error) {
+        botLogger.error({ err: error, twitch_username: username }, 'Failed to build announcement; skipping this stream');
+        continue;
+      }
 
       const announcementText = renderAnnouncement(stream, trackedUser?.discord_id);
 
