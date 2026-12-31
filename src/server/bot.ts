@@ -73,7 +73,7 @@ const botState: {
   healthWatchdogId: ReturnType<typeof setInterval> | undefined;
   // Timestamp (ms) of the last completed poll cycle; drives the health signal
   lastHealthyAt: number;
-  // Whether the Discord client has reached the ready state
+  // True from ClientReady until shutdown starts
   isReady: boolean;
 } = {
   isPolling: false,
@@ -372,6 +372,7 @@ const handleClientReady = async (): Promise<void> => {
 
   // Run initial poll after bot is ready
   await runPoll();
+  if (!botState.isReady) return; // shutdown started meanwhile
 
   // Start the recurring poll only now that the client is ready. Registering it
   // before login would leave a live timer holding the event loop open on a
@@ -407,6 +408,7 @@ const handleClientReady = async (): Promise<void> => {
   } catch (error) {
     botLogger.error({ err: error }, 'Failed to create initial database backup');
   }
+  if (!botState.isReady) return;
   botState.backupIntervalId = setInterval(async () => {
     try {
       await createTimestampedBackup(backupMaxKeep);
@@ -763,6 +765,8 @@ export async function startBot() {
 }
 
 export async function stopBot() {
+  botState.isReady = false;
+
   // Clear polling interval to prevent further execution
   if (botState.pollIntervalId !== undefined) {
     clearInterval(botState.pollIntervalId);
@@ -806,7 +810,6 @@ export async function stopBot() {
   // client.destroy() returns a Promise in discord.js v14; await it so the
   // gateway connection is fully torn down before the process exits.
   await client.destroy();
-  botState.isReady = false;
   try {
     if (fs.existsSync(HEALTH_FILE)) {
       fs.unlinkSync(HEALTH_FILE);

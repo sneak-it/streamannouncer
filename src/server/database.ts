@@ -41,6 +41,9 @@ function openDatabase(): Database.Database {
 
 const database = openDatabase();
 
+// Two backups writing the same file can both report success and leave no file, so they take turns.
+const backupState = { last: Promise.resolve() };
+
 /**
 Creates a backup of the SQLite database using better-sqlite3's built-in backup method.
 This method handles WAL mode correctly by creating a consistent snapshot without
@@ -84,10 +87,18 @@ Creates a timestamped backup of the database and cleans up old backups.
 @throws If the backup could not be created.
 */
 export async function createTimestampedBackup(maxKeep: number = 5): Promise<void> {
-  const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
-  const backupPath = path.join(dataDirectory, `bot-backup-${timestamp}.db`);
-  await createBackup(backupPath);
-  cleanupOldBackups(maxKeep);
+  const previous = backupState.last;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  backupState.last = promise;
+  await previous;
+  try {
+    const timestamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
+    const backupPath = path.join(dataDirectory, `bot-backup-${timestamp}.db`);
+    await createBackup(backupPath);
+    cleanupOldBackups(maxKeep);
+  } finally {
+    resolve();
+  }
 }
 
 export function closeDatabase() {
