@@ -11,7 +11,9 @@
     "start": "tsx --env-file-if-exists=.env server.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tests",
+    "test": "node --import tsx --import ./tests/helpers/setup.ts --test --test-timeout=20000",
+    "test:coverage": "npm test -- --experimental-test-coverage --test-coverage-include=server.ts --test-coverage-include='src/**' --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

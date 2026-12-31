@@ -6,4 +6,5 @@ data/
 bot.db
 dist/
 plans/
+tests/
 AGENTS.md

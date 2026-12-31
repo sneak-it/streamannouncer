@@ -32,5 +32,6 @@ This project is a Discord bot that announces Twitch streams.
 ## Development Rules
 
 - Always run `lint_applet` and `compile_applet` after changes.
+- Run `npm test` after changes. Tests live in `tests/` and must not reach Discord, Twitch or `./data`.
 - Maintain the `node:24-alpine` Dockerfile structure.
 - Ensure `PermissionsBitField.Flags.Administrator` or `DISCORD_ADMIN_ROLE_ID` is checked for admin commands.

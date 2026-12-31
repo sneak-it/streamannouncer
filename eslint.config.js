@@ -118,6 +118,13 @@ export default tseslint.config(
     },
   },
 
+  {
+    files: ['tests/**/*.ts'],
+    rules: {
+      'unicorn/no-null': 'off', // discord.js and child_process return null
+    },
+  },
+
   // Ignore patterns
   {
     ignores: [

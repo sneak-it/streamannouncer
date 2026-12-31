@@ -14,7 +14,7 @@ First off, thanks for taking the time to contribute!
 
 ### Pull Requests
 - Ensure your code follows the existing style.
-- Run `npm run lint` before submitting.
+- Run `npm run lint`, `npm run typecheck` and `npm test` before submitting.
 - Provide a clear description of the changes.
 
 ## Development Setup
