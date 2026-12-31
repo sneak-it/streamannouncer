@@ -4,6 +4,7 @@ import { logger } from './logger.js';
 
 import { resolveColor } from 'discord.js';
 
+export const MAX_TIMER_MINUTES = 35_791; // setInterval fires every 1ms above 2^31-1 ms
 const DEFAULT_EMBED_COLOR = 0x91_46_FF; // Twitch purple
 
 interface EnvironmentVariableInfo {
@@ -33,20 +34,19 @@ const ENV_VARS: EnvironmentVariableInfo[] = [
 ];
 
 /**
-Parses an environment variable as a positive integer, falling back to a
-default when unset or invalid. A malformed value (e.g. BACKUP_MAX_KEEP=five)
-is logged and defaulted rather than silently coerced to NaN, which would
-otherwise disable backup pruning or turn off backups entirely.
+Parses an environment variable as a positive integer. A malformed value (e.g.
+BACKUP_MAX_KEEP=five) is logged and defaulted: as NaN it would disable backups.
 @param name - The environment variable name.
 @param defaultValue - The value to use when unset or invalid.
+@param max - The largest valid value.
 */
-export function parsePositiveIntEnvironment(name: string, defaultValue: number): number {
+export function parsePositiveIntEnvironment(name: string, defaultValue: number, max = Number.MAX_SAFE_INTEGER): number {
   const raw = process.env[name];
   if (raw === undefined || raw.trim() === '') return defaultValue;
 
   const parsed = Number(raw);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-    logger.warn({ name, value: raw, default: defaultValue }, 'Invalid numeric environment variable (expected a positive integer); using default');
+  if (!Number.isSafeInteger(parsed) || parsed <= 0 || parsed > max) {
+    logger.warn({ name, value: raw, default: defaultValue, max }, 'Invalid numeric environment variable (expected a positive integer up to max); using default');
     return defaultValue;
   }
   return parsed;

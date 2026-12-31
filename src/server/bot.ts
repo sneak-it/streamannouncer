@@ -4,7 +4,7 @@ import type { ChatInputCommandInteraction, GuildMember, Interaction, TextChannel
 import fs from 'node:fs';
 
 import database, { createTimestampedBackup } from './database.js';
-import { parseEmbedColorEnvironment, parsePositiveIntEnvironment } from './environment.js';
+import { MAX_TIMER_MINUTES, parseEmbedColorEnvironment, parsePositiveIntEnvironment } from './environment.js';
 import { logger } from './logger.js';
 import { clearTwitchToken, getStreamsByIds, getUsers, getUsersByIds, TwitchApiError } from './twitch.js';
 
@@ -35,7 +35,7 @@ interface ActiveStream {
 const HEALTH_FILE = '/tmp/healthy';
 // Poll Twitch every 5 minutes by default; overridable via POLL_INTERVAL_MINUTES
 // (validated as a positive integer, so the effective floor is 1 minute).
-const POLL_INTERVAL_MINUTES = parsePositiveIntEnvironment('POLL_INTERVAL_MINUTES', 5);
+const POLL_INTERVAL_MINUTES = parsePositiveIntEnvironment('POLL_INTERVAL_MINUTES', 5, MAX_TIMER_MINUTES);
 const POLL_INTERVAL_MS = POLL_INTERVAL_MINUTES * 60 * 1000;
 const EMBED_COLOR = parseEmbedColorEnvironment();
 // A completed poll cycle refreshes the health file. If none completes within
@@ -397,7 +397,7 @@ const handleClientReady = async (): Promise<void> => {
   if (!isBackupEnabled) {
     return;
   }
-  const backupIntervalMinutes = parsePositiveIntEnvironment('BACKUP_INTERVAL_MINUTES', 60);
+  const backupIntervalMinutes = parsePositiveIntEnvironment('BACKUP_INTERVAL_MINUTES', 60, MAX_TIMER_MINUTES);
   const backupMaxKeep = parsePositiveIntEnvironment('BACKUP_MAX_KEEP', 5);
 
   // Run initial backup immediately, then periodically
