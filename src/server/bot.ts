@@ -47,6 +47,7 @@ const EMBED_COLOR = parseEmbedColorEnvironment();
 // is never mistaken for a hang.
 const HEALTH_STALE_MS = 2 * POLL_INTERVAL_MS + 60 * 1000;
 const HEALTH_WATCHDOG_INTERVAL_MS = 60 * 1000; // How often to check for a wedged loop
+const POLL_SHUTDOWN_WAIT_MS = 5000; // Docker kills the container 10s after asking it to stop
 const USER_PROFILE_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
 const USER_PROFILE_CACHE_MAX_SIZE = 1000;
 const TWITCH_USERS_BATCH_SIZE = 100; // Twitch helix /users accepts up to 100 ids per request
@@ -785,12 +786,10 @@ export async function stopBot() {
     botState.backupIntervalId = undefined;
   }
 
-  // Wait for any in-flight poll cycle to finish before touching the database.
-  // The final backup (and the caller's closeDatabase()) must not run while a
-  // poll is still reading/writing rows, or prepared statements hit a closed DB
-  // and the backup can snapshot a half-written state.
+  // Give an in-flight poll time to save what it already posted. One that takes
+  // longer stops at its next isReady check, so it posts nothing new meanwhile.
   try {
-    await botState.pollLock;
+    await Promise.race([botState.pollLock, new Promise(resolve => setTimeout(resolve, POLL_SHUTDOWN_WAIT_MS))]);
   } catch {
     // A failed poll already logs its own error; we only care that it settled.
   }
@@ -954,6 +953,7 @@ async function executePoll() {
 
     // Handle offline streams (delete message)
     for (const active of activeStreams) {
+      if (!botState.isReady) return; // shutting down
       // Skip streams that are still live, and those whose live status we could
       // not verify this cycle (failed Twitch fetch) — deleting those would
       // remove a still-valid announcement.
@@ -1001,6 +1001,7 @@ async function executePoll() {
     const userProfileMap = await getUserProfiles(liveStreams.map(stream => stream.user_id));
 
     for (const stream of liveStreams) {
+      if (!botState.isReady) return; // shutting down
       const twitchId = stream.user_id;
       const active = activeStreams.find(a => a.twitch_id === twitchId);
       const profile = userProfileMap.get(twitchId);
