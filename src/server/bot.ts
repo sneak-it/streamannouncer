@@ -362,6 +362,20 @@ const handleClientReady = async (): Promise<void> => {
   // Emit an initial heartbeat so the healthcheck passes before the first poll.
   recordHealthy();
 
+  // Watchdog: if the poll loop stops completing cycles (a hung await), the
+  // process is wedged-but-alive — a state a restart fixes. Exit so the restart
+  // policy recovers us. A Twitch outage does NOT trip this: those cycles still
+  // complete and refresh the heartbeat.
+  botState.healthWatchdogId = setInterval(() => {
+    const staleForMs = Date.now() - botState.lastHealthyAt;
+    if (!(staleForMs > HEALTH_STALE_MS)) {
+      return;
+    }
+
+    botLogger.fatal({ stale_ms: staleForMs }, 'Poll loop has not completed a cycle within the health window; exiting for restart.');
+    process.exit(1);
+  }, HEALTH_WATCHDOG_INTERVAL_MS);
+
   // Register to DISCORD_GUILD_ID only, then clear global commands so none
   // appear in other guilds the bot is added to.
   try {
@@ -381,20 +395,6 @@ const handleClientReady = async (): Promise<void> => {
   // before login would leave a live timer holding the event loop open on a
   // failed login — a zombie process that never announces and never restarts.
   botState.pollIntervalId = setInterval(runPoll, POLL_INTERVAL_MS);
-
-  // Watchdog: if the poll loop stops completing cycles (a hung await), the
-  // process is wedged-but-alive — a state a restart fixes. Exit so the restart
-  // policy recovers us. A Twitch outage does NOT trip this: those cycles still
-  // complete and refresh the heartbeat.
-  botState.healthWatchdogId = setInterval(() => {
-    const staleForMs = Date.now() - botState.lastHealthyAt;
-    if (!(staleForMs > HEALTH_STALE_MS)) {
-      return;
-    }
-
-    botLogger.fatal({ stale_ms: staleForMs }, 'Poll loop has not completed a cycle within the health window; exiting for restart.');
-    process.exit(1);
-  }, HEALTH_WATCHDOG_INTERVAL_MS);
 
   // Start periodic database backups (every 60 minutes by default)
   const isBackupEnabled = process.env.BACKUP_ENABLED !== 'false';
