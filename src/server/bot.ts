@@ -543,11 +543,11 @@ const handleInteractionCreate = async (interaction: Interaction): Promise<void> 
     if (!targetUser || !username) return;
 
     // Security: Input Validation
-    // Twitch usernames must be 4-25 characters long and contain only alphanumeric characters and underscores.
+    // Twitch usernames must be 3-25 characters long and contain only alphanumeric characters and underscores.
     const twitchUsernameRegex = /^[a-zA-Z0-9_]{3,25}$/;
     if (!twitchUsernameRegex.test(username)) {
       await interaction.editReply({
-        content: 'Invalid Twitch username format. It must be 4-25 characters long and contain only letters, numbers, and underscores.',
+        content: 'Invalid Twitch username format. It must be 3-25 characters long and contain only letters, numbers, and underscores.',
       });
       return;
     }
